@@ -3,10 +3,11 @@ import 'recipes_page.dart';
 import 'horgogch.dart';
 import 'profile.dart';
 import 'zagvar.dart';
-import 'nevtreh.dart';
 import 'jor_nemeh.dart';
 import 'package:native_liquid_glass_navbar/native_liquid_glass_navbar.dart';
 import 'package:lottie/lottie.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_prompt.dart';
 
 void main() {
   runApp(const HoolApp());
@@ -27,7 +28,7 @@ class HoolApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: AppColors.bg,
       ),
-      home: const AuthPage(),
+      home: const Shell(),
     );
   }
 }
@@ -42,11 +43,36 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _currentIndex = 0;
 
-  void _openCreateModal() {
+  Future<bool> _isLoggedIn() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('access')?.isNotEmpty ?? false;
+  }
+
+  Future<void> _openCreateModal() async {
+    if (!await _isLoggedIn()) {
+      if (!mounted) return;
+      await showLoginRequiredDialog(context);
+      return;
+    }
+
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const RecipeFormPage()),
     );
+  }
+
+  Future<void> _onNavigationTap(int index) async {
+    if (index == 2 || index == 3) {
+      if (!await _isLoggedIn()) {
+        if (!mounted) return;
+        await showLoginRequiredDialog(context);
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() => _currentIndex = index);
   }
 
   @override
@@ -57,14 +83,33 @@ class _ShellState extends State<Shell> {
         children: [
           // Үндсэн хуудас солигдох хэсэг (Доороо navigation bar-д дарагдахгүй зайтай)
           Positioned.fill(
-            child: IndexedStack(
-              index: _currentIndex,
-              children: const [
-                RecipesPage(),
-                FridgePage(),
-                FavoritesPage(),
-                ProfilePage(),
-              ],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final offset = Tween<Offset>(
+                  begin: const Offset(0.035, 0),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: offset,
+                    child: child,
+                  ),
+                );
+              },
+              child: IndexedStack(
+                key: ValueKey(_currentIndex),
+                index: _currentIndex,
+                children: const [
+                  RecipesPage(),
+                  FridgePage(),
+                  FavoritesPage(),
+                  ProfilePage(),
+                ],
+              ),
             ),
           ),
 
@@ -79,11 +124,7 @@ class _ShellState extends State<Shell> {
               unselectedColor: Colors.grey,
               iconSize: 24.0,
               fontSize: 11.0,
-              onTap: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
+              onTap: _onNavigationTap,
               actionButton: NativeLiquidGlassActionButton.icon(
                 icon: Icons.add_rounded,
                 onTap: _openCreateModal,
