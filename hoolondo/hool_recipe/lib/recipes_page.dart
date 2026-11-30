@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'ogogdol.dart';
 import 'jor_detail_page.dart';
@@ -15,6 +17,40 @@ class RecipesPage extends StatefulWidget {
 class _RecipesPageState extends State<RecipesPage> {
   String selectedCategory = 'Бүгд';
   String query = '';
+  Timer? _bannerTimer;
+  int _bannerIndex = 0;
+
+  final List<Map<String, String>> _bannerRecipes = const [
+    {
+      'name': 'Бууз',
+      'image': 'assets/images/buuz.png',
+    },
+    {
+      'name': 'Хуушуур',
+      'image': 'assets/images/khuushuur.png',
+    },
+    {
+      'name': 'Хуурга',
+      'image': 'assets/images/khuurag.png',
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _bannerTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted) return;
+      setState(() {
+        _bannerIndex = (_bannerIndex + 1) % _bannerRecipes.length;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _openCreatePage() async {
     final prefs = await SharedPreferences.getInstance();
@@ -147,22 +183,22 @@ class _RecipesPageState extends State<RecipesPage> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Өндөр амттай хоол',
+                            Text(
+                              _bannerRecipes[_bannerIndex]['name']!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 21,
                                 fontWeight: FontWeight.w900,
                                 color: AppColors.ink,
                               ),
                             ),
                             const SizedBox(height: 5),
-                            const Text(
+                            Text(
                               'Өөрийн амттай жорыг хайгаарай!',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.onPrimary,
@@ -181,9 +217,78 @@ class _RecipesPageState extends State<RecipesPage> {
                           decoration: const BoxDecoration(
                             color: AppColors.white,
                           ),
-                          child: const Text(
-                            '🥘',
-                            style: TextStyle(fontSize: 58),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Positioned(
+                                left: 10,
+                                right: 10,
+                                bottom: 7,
+                                child: Container(
+                                  height: 12,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0x22A56A00),
+                                    borderRadius:
+                                        BorderRadius.all(Radius.circular(12)),
+                                  ),
+                                ),
+                              ),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 650),
+                                switchInCurve: Curves.easeOutBack,
+                                switchOutCurve: Curves.easeIn,
+                                transitionBuilder: (child, animation) {
+                                  final slide = Tween<Offset>(
+                                    begin: const Offset(0, -0.85),
+                                    end: Offset.zero,
+                                  ).animate(animation);
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: slide,
+                                      child: ScaleTransition(
+                                        scale: Tween<double>(
+                                          begin: 0.82,
+                                          end: 1,
+                                        ).animate(animation),
+                                        child: child,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Image.asset(
+                                  _bannerRecipes[_bannerIndex]['image']!,
+                                  key: ValueKey(_bannerIndex),
+                                  width: 118,
+                                  height: 122,
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.center,
+                                ),
+                              ),
+                              Positioned(
+                                right: 8,
+                                bottom: 7,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: List.generate(
+                                    _bannerRecipes.length,
+                                    (index) => AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 250),
+                                      width: _bannerIndex == index ? 10 : 5,
+                                      height: 5,
+                                      margin: const EdgeInsets.only(left: 3),
+                                      decoration: BoxDecoration(
+                                        color: _bannerIndex == index
+                                            ? AppColors.primaryDark
+                                            : const Color(0x80FFFFFF),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

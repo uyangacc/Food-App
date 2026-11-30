@@ -24,5 +24,6 @@ flutter:
   assets:
     - assets/13321-25212-auth-teddy.riv
     - assets/animation/Spoon_Loader.json
+    - assets/images/
 
 
