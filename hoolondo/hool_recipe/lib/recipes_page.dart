@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'ogogdol.dart';
+import 'api_service.dart';
 import 'jor_detail_page.dart';
 import 'jor_nemeh.dart';
 import 'zagvar.dart';
@@ -19,6 +20,9 @@ class _RecipesPageState extends State<RecipesPage> {
   String query = '';
   Timer? _bannerTimer;
   int _bannerIndex = 0;
+  List<Recipe>? _backendRecipes;
+  bool _isLoadingBackend = true;
+  String? _backendError;
 
   final List<Map<String, String>> _bannerRecipes = const [
     {
@@ -38,12 +42,35 @@ class _RecipesPageState extends State<RecipesPage> {
   @override
   void initState() {
     super.initState();
+    _loadBackendRecipes();
     _bannerTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
       setState(() {
         _bannerIndex = (_bannerIndex + 1) % _bannerRecipes.length;
       });
     });
+  }
+
+  Future<void> _loadBackendRecipes() async {
+    setState(() {
+      _isLoadingBackend = true;
+      _backendError = null;
+    });
+
+    try {
+      final recipes = await ApiService.getRecipes();
+      if (!mounted) return;
+      setState(() {
+        _backendRecipes = recipes;
+        _isLoadingBackend = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _backendError = error.toString();
+        _isLoadingBackend = false;
+      });
+    }
   }
 
   @override
@@ -73,13 +100,27 @@ class _RecipesPageState extends State<RecipesPage> {
     return ValueListenableBuilder<int>(
       valueListenable: MockStore.version,
       builder: (_, __, ___) {
-        final items = MockStore.recipes.where((r) {
+        final backendIds = _backendRecipes?.map((r) => r.id).toSet() ?? {};
+        final sourceRecipes = _backendRecipes == null
+            ? MockStore.recipes
+            : [
+                ..._backendRecipes!,
+                ...MockStore.recipes.where(
+                  (recipe) => !recipe.isDemo && !backendIds.contains(recipe.id),
+                ),
+              ];
+        final items = sourceRecipes.where((r) {
           final matchCat =
               selectedCategory == 'Бүгд' || r.category == selectedCategory;
           final matchQ = query.isEmpty ||
               r.name.toLowerCase().contains(query.toLowerCase());
           return matchCat && matchQ;
         }).toList();
+        final categoryOptions = <String>{
+          ...categories,
+          if (_backendRecipes != null)
+            ..._backendRecipes!.map((recipe) => recipe.category),
+        };
 
         return Scaffold(
           backgroundColor: AppColors.bg,
@@ -304,7 +345,7 @@ class _RecipesPageState extends State<RecipesPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   scrollDirection: Axis.horizontal,
                   children: [
-                    for (final c in ['Бүгд', ...categories])
+                    for (final c in ['Бүгд', ...categoryOptions])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
@@ -333,33 +374,72 @@ class _RecipesPageState extends State<RecipesPage> {
               const SizedBox(height: 8),
               // Жорын карт жагсаалт
               Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 90),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 230,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: 0.76,
-                  ),
-                  itemCount: items.length,
-                  itemBuilder: (_, i) => TweenAnimationBuilder<double>(
-                    key: ValueKey('recipe-$i-${items[i].id}'),
-                    duration: Duration(milliseconds: 380 + (i * 55)),
-                    curve: Curves.easeOutBack,
-                    tween: Tween(begin: 0.82, end: 1),
-                    builder: (context, scale, child) {
-                      return Transform.scale(
-                        scale: scale,
-                        alignment: Alignment.bottomCenter,
-                        child: Opacity(
-                          opacity: scale.clamp(0.0, 1.0),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: RecipeCard(recipe: items[i]),
-                  ),
-                ),
+                child: _isLoadingBackend
+                    ? const Center(child: CircularProgressIndicator())
+                    : _backendError != null
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'Backend-тэй холбогдож чадсангүй. Серверээ асаагаад дахин оролдоно уу.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _backendError!,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  OutlinedButton(
+                                    onPressed: _loadBackendRecipes,
+                                    child: const Text('Дахин оролдох'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : items.isEmpty
+                            ? const Center(child: Text('Жор олдсонгүй'))
+                            : GridView.builder(
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 8, 20, 90),
+                                gridDelegate:
+                                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 230,
+                                  mainAxisSpacing: 14,
+                                  crossAxisSpacing: 14,
+                                  childAspectRatio: 0.76,
+                                ),
+                                itemCount: items.length,
+                                itemBuilder: (_, i) =>
+                                    TweenAnimationBuilder<double>(
+                                  key: ValueKey('recipe-$i-${items[i].id}'),
+                                  duration:
+                                      Duration(milliseconds: 380 + (i * 55)),
+                                  curve: Curves.easeOutBack,
+                                  tween: Tween(begin: 0.82, end: 1),
+                                  builder: (context, scale, child) {
+                                    return Transform.scale(
+                                      scale: scale,
+                                      alignment: Alignment.bottomCenter,
+                                      child: Opacity(
+                                        opacity: scale.clamp(0.0, 1.0),
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                  child: RecipeCard(recipe: items[i]),
+                                ),
+                              ),
               ),
             ],
           ),
@@ -548,16 +628,30 @@ class _RecipeCardState extends State<RecipeCard> {
                         const Icon(Icons.schedule,
                             size: 14, color: AppColors.primaryDark),
                         const SizedBox(width: 3),
-                        Text('${recipe.minutes} мин',
+                        Flexible(
+                          child: Text(
+                            '${recipe.minutes} мин',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600)),
-                        const SizedBox(width: 10),
-                        const Icon(Icons.local_fire_department_outlined,
-                            size: 14, color: AppColors.primaryDark),
-                        const SizedBox(width: 3),
-                        Text('${recipe.kcal} ккал',
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600)),
+                                fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (recipe.kcal > 0) ...[
+                          const SizedBox(width: 10),
+                          const Icon(Icons.local_fire_department_outlined,
+                              size: 14, color: AppColors.primaryDark),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              '${recipe.kcal} ккал',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],

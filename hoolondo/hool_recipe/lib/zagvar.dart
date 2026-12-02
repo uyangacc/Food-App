@@ -58,6 +58,12 @@ class RecipeThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bytes = recipe.imageBytes;
+    final placeholder = Center(
+      child: Text(
+        emojiOf(recipe.category),
+        style: TextStyle(fontSize: emojiSize),
+      ),
+    );
 
     return Material(
       color: Colors.transparent,
@@ -76,12 +82,15 @@ class RecipeThumb extends StatelessWidget {
                 width: double.infinity,
                 height: double.infinity,
               )
-            : Center(
-                child: Text(
-                  emojiOf(recipe.category),
-                  style: TextStyle(fontSize: emojiSize),
-                ),
-              ),
+            : recipe.imageUrl.isNotEmpty
+                ? Image.network(
+                    recipe.imageUrl,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    errorBuilder: (_, __, ___) => placeholder,
+                  )
+                : placeholder,
       ),
     );
   }

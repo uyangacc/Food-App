@@ -17,10 +17,12 @@ class Ingredient {
 class Recipe {
   final int id;
   final String name, category, description, level, imageData;
+  final String imageUrl;
   final List<Ingredient> ingredients;
   final List<String> steps;
   final int minutes, kcal;
   bool isFavorite;
+  final bool isDemo;
 
   Recipe({
     required this.id,
@@ -33,7 +35,9 @@ class Recipe {
     required this.minutes,
     required this.kcal,
     this.imageData = '',
+    this.imageUrl = '',
     this.isFavorite = false,
+    this.isDemo = false,
   });
 
   Uint8List? _bytes;
@@ -51,6 +55,7 @@ class Recipe {
         'description': description,
         'level': level,
         'imageData': imageData,
+        'imageUrl': imageUrl,
         'ingredients': ingredients
             .map((item) => {
                   'name': item.name,
@@ -61,6 +66,7 @@ class Recipe {
         'minutes': minutes,
         'kcal': kcal,
         'isFavorite': isFavorite,
+        'isDemo': isDemo,
       };
 
   factory Recipe.fromJson(Map<String, dynamic> json) => Recipe(
@@ -70,6 +76,7 @@ class Recipe {
         description: json['description'] as String,
         level: json['level'] as String,
         imageData: json['imageData'] as String? ?? '',
+        imageUrl: json['imageUrl'] as String? ?? '',
         ingredients: (json['ingredients'] as List<dynamic>)
             .map((item) => Ingredient(
                   item['name'] as String,
@@ -82,6 +89,7 @@ class Recipe {
         minutes: json['minutes'] as int,
         kcal: json['kcal'] as int,
         isFavorite: json['isFavorite'] as bool? ?? false,
+        isDemo: json['isDemo'] as bool? ?? false,
       );
 }
 
@@ -112,6 +120,7 @@ class MockStore {
           minutes: 45,
           kcal: 420,
           isFavorite: true,
+          isDemo: true,
         ),
       ];
 
